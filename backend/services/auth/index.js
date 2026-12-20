@@ -1,9 +1,7 @@
-import dotenv from "dotenv"
+import "dotenv/config"
 import express from "express"
 import connectDb from "./config/db.js"
 import router from "./routes/auth.route.js"
-
-dotenv.config()
 
 const port=process.env.PORT
 

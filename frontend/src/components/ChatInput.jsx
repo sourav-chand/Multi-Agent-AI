@@ -178,6 +178,7 @@ const handleSendMessage=async ()=>{
                 const Icon=agent.icon
                 return (
                     <div
+                    key={agent.id}
                     onClick={()=>setSelectedAgent(agent.label)}
                     className={`
                     flex-shrink-0
@@ -273,9 +274,9 @@ const handleSendMessage=async ()=>{
                 </button>
             </div>
             <button
-            disabled={!value && isLoading}
+            disabled={!value.trim() || isLoading}
             onClick={handleSendMessage}
-             className={`flex items-center justify-center w-8 h-8 rounded-lg border-none cursor-pointer transition-all duration-150  ${value.trim()?"bg-linear-to-br from-indigo-500 to-violet-700 hover:opacity-90 text-white":"bg-white/[0,05] text-slate-600 cursor-not-allowed"}`}>
+             className={`flex items-center justify-center w-8 h-8 rounded-lg border-none cursor-pointer transition-all duration-150  ${value.trim() && !isLoading ? "bg-linear-to-br from-indigo-500 to-violet-700 hover:opacity-90 text-white":"bg-white/[0.05] text-slate-600 cursor-not-allowed"}`}>
                 <Send size={17}/>
             </button>
          </div>

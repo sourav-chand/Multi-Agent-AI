@@ -8,12 +8,12 @@ import { getAuth, GoogleAuthProvider } from "firebase/auth";
 // For Firebase JS SDK v7.20.0 and later, measurementId is optional
 const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
-  authDomain: "cortexai-36b33.firebaseapp.com",
-  projectId: "cortexai-36b33",
-  storageBucket: "cortexai-36b33.firebasestorage.app",
-  messagingSenderId: "909734820164",
-  appId: "1:909734820164:web:b2b31edcbd090dee4b3f11",
-  measurementId: "G-68K4N2J0BT"
+  authDomain: "multi-agent-ai-bac7c.firebaseapp.com",
+  projectId: "multi-agent-ai-bac7c",
+  storageBucket: "multi-agent-ai-bac7c.firebasestorage.app",
+  messagingSenderId: "567642295889",
+  appId: "1:567642295889:web:bd8e0c57ac1235ea41b270",
+  measurementId: "G-7R7YPNQT46"
 };
 
 // Initialize Firebase

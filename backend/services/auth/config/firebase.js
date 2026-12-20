@@ -1,4 +1,6 @@
-import * as admin from "firebase-admin";
+import { cert, getApp, getApps, initializeApp } from "firebase-admin/app";
+import { getAuth } from "firebase-admin/auth";
+import { getFirestore } from "firebase-admin/firestore";
 
 const projectId = process.env.FIREBASE_PROJECT_ID;
 const clientEmail = process.env.FIREBASE_CLIENT_EMAIL;
@@ -8,16 +10,16 @@ if (!projectId || !clientEmail || !privateKey) {
   throw new Error("Missing required Firebase environment variables.");
 }
 
-if (!admin.apps.length) {
-  admin.initializeApp({
-    credential: admin.credential.cert({
-      projectId,
-      clientEmail,
-      privateKey,
-    }),
-  });
-}
+const app = getApps().length
+  ? getApp()
+  : initializeApp({
+      credential: cert({
+        projectId,
+        clientEmail,
+        privateKey,
+      }),
+    });
 
-export const app = admin.app();
-export const db = admin.firestore();
-export const auth = admin.auth();
+export { app };
+export const db = getFirestore(app);
+export const auth = getAuth(app);
