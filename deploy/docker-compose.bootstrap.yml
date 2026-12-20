@@ -1,0 +1,14 @@
+# Bootstrap-only override used by deploy/scripts/setup-ssl.sh.
+# It serves ACME challenges over plain HTTP before a Let's Encrypt certificate
+# exists, so nginx can start without referencing missing TLS files.
+#
+# Usage:
+#   docker compose -f docker-compose.prod.yml -f docker-compose.bootstrap.yml up -d nginx
+#   docker compose -f docker-compose.prod.yml -f docker-compose.bootstrap.yml run --rm certbot ...
+#   docker compose -f docker-compose.prod.yml up -d nginx   # switch to HTTPS config
+
+services:
+  nginx:
+    volumes:
+      - ./nginx/bootstrap.conf:/etc/nginx/conf.d/default.conf:ro
+      - certbot_www:/var/www/certbot:ro

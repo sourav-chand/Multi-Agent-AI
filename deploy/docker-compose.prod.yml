@@ -1,0 +1,356 @@
+name: ${COMPOSE_PROJECT_NAME:-multi-agent-ai}
+
+# All application containers share one internal bridge network. Only nginx
+# publishes ports; databases, caches and services are unreachable from outside.
+# No host ports are opened for MongoDB, Redis or Qdrant.
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+x-app: &app-defaults
+  restart: unless-stopped
+  logging: *default-logging
+  security_opt:
+    - no-new-privileges:true
+  networks:
+    - app
+
+# Node services run as the non-root "node" user and need no Linux capabilities.
+# nginx images start as root and need DAC_OVERRIDE / NET_BIND_SERVICE, so they
+# deliberately do not inherit cap_drop.
+x-node: &node-defaults
+  <<: *app-defaults
+  cap_drop:
+    - ALL
+
+services:
+  # ---------------------------------------------------------------------------
+  # Databases and infrastructure
+  # ---------------------------------------------------------------------------
+  mongo:
+    image: mongo:7.0.14
+    restart: unless-stopped
+    logging: *default-logging
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_INITDB_ROOT_USERNAME:?MONGO_INITDB_ROOT_USERNAME is required}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_INITDB_ROOT_PASSWORD:?MONGO_INITDB_ROOT_PASSWORD is required}
+    volumes:
+      - mongo_data:/data/db
+      - mongo_config:/data/configdb
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          mongosh --quiet --username "$$MONGO_INITDB_ROOT_USERNAME"
+          --password "$$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin
+          --eval 'db.adminCommand({ ping: 1 }).ok' | grep -q 1
+      interval: 10s
+      timeout: 10s
+      retries: 12
+      start_period: 20s
+    networks:
+      - app
+
+  redis:
+    image: redis:7.4-alpine
+    restart: unless-stopped
+    logging: *default-logging
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?REDIS_PASSWORD is required}
+    command:
+      - sh
+      - -c
+      - exec redis-server --requirepass "$$REDIS_PASSWORD" --appendonly yes
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$$REDIS_PASSWORD\" ping | grep -q PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+    networks:
+      - app
+
+  qdrant:
+    image: qdrant/qdrant:v1.20.4
+    restart: unless-stopped
+    logging: *default-logging
+    # No host port and no API key: Qdrant is reachable only on the internal network.
+    volumes:
+      - qdrant_data:/qdrant/storage
+    healthcheck:
+      # The Qdrant image ships neither curl nor wget; check its TCP listener.
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/6333'"]
+      interval: 15s
+      timeout: 10s
+      retries: 12
+      start_period: 30s
+    networks:
+      - app
+
+  # ---------------------------------------------------------------------------
+  # Backend services (business logic is unchanged)
+  # ---------------------------------------------------------------------------
+  auth:
+    <<: *node-defaults
+    build:
+      context: ..
+      dockerfile: deploy/docker/Dockerfile.auth
+    image: multi-agent-ai-auth:local
+    environment:
+      NODE_ENV: production
+      PORT: 8001
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      LOG_REQUESTS: ${LOG_REQUESTS:-true}
+      MONGODB_URI: "mongodb://${MONGO_INITDB_ROOT_USERNAME}:${MONGO_INITDB_ROOT_PASSWORD}@mongo:27017/${MONGO_DB_AUTH}?authSource=admin"
+      REDIS_URL: "redis://:${REDIS_PASSWORD}@redis:6379"
+      FIREBASE_PROJECT_ID: ${FIREBASE_PROJECT_ID:?FIREBASE_PROJECT_ID is required}
+      FIREBASE_CLIENT_EMAIL: ${FIREBASE_CLIENT_EMAIL:?FIREBASE_CLIENT_EMAIL is required}
+      FIREBASE_PRIVATE_KEY: ${FIREBASE_PRIVATE_KEY:?FIREBASE_PRIVATE_KEY is required}
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:8001/').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+    depends_on:
+      mongo:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  chat:
+    <<: *node-defaults
+    build:
+      context: ..
+      dockerfile: deploy/docker/Dockerfile.chat
+    image: multi-agent-ai-chat:local
+    environment:
+      NODE_ENV: production
+      PORT: 8002
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      LOG_REQUESTS: ${LOG_REQUESTS:-true}
+      MONGODB_URI: "mongodb://${MONGO_INITDB_ROOT_USERNAME}:${MONGO_INITDB_ROOT_PASSWORD}@mongo:27017/${MONGO_DB_CHAT}?authSource=admin"
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:8002/').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+    depends_on:
+      mongo:
+        condition: service_healthy
+
+  agent:
+    <<: *node-defaults
+    build:
+      context: ..
+      dockerfile: deploy/docker/Dockerfile.agent
+    image: multi-agent-ai-agent:local
+    environment:
+      NODE_ENV: production
+      PORT: 8003
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      LOG_REQUESTS: ${LOG_REQUESTS:-true}
+      MONGODB_URI: "mongodb://${MONGO_INITDB_ROOT_USERNAME}:${MONGO_INITDB_ROOT_PASSWORD}@mongo:27017/${MONGO_DB_AGENT}?authSource=admin"
+      REDIS_URL: "redis://:${REDIS_PASSWORD}@redis:6379"
+      CHAT_SERVICE: http://chat:8002
+      AUTH_SERVICE: http://auth:8001
+      QDRANT_URL: http://qdrant:6333
+      GROQ_API_KEY: ${GROQ_API_KEY:?GROQ_API_KEY is required}
+      GOOGLE_API_KEY: ${GOOGLE_API_KEY:?GOOGLE_API_KEY is required}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:?OPENROUTER_API_KEY is required}
+      TAVILY_API_KEY: ${TAVILY_API_KEY:?TAVILY_API_KEY is required}
+      AWS_REGION: ${AWS_REGION:-ap-south-1}
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:?AWS_ACCESS_KEY_ID is required}
+      AWS_SECRET_KEY: ${AWS_SECRET_KEY:?AWS_SECRET_KEY is required}
+      AWS_BUCKET_NAME: ${AWS_BUCKET_NAME:?AWS_BUCKET_NAME is required}
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:8003/').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+    depends_on:
+      mongo:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      qdrant:
+        condition: service_healthy
+      chat:
+        condition: service_healthy
+      auth:
+        condition: service_healthy
+
+  billing:
+    <<: *node-defaults
+    build:
+      context: ..
+      dockerfile: deploy/docker/Dockerfile.billing
+    image: multi-agent-ai-billing:local
+    environment:
+      NODE_ENV: production
+      PORT: 8004
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      LOG_REQUESTS: ${LOG_REQUESTS:-true}
+      MONGODB_URI: "mongodb://${MONGO_INITDB_ROOT_USERNAME}:${MONGO_INITDB_ROOT_PASSWORD}@mongo:27017/${MONGO_DB_BILLING}?authSource=admin"
+      AUTH_SERVICE: http://auth:8001
+      RAZORPAY_KEY_ID: ${RAZORPAY_KEY_ID:?RAZORPAY_KEY_ID is required}
+      RAZORPAY_KEY_SECRET: ${RAZORPAY_KEY_SECRET:?RAZORPAY_KEY_SECRET is required}
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:8004/').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+    depends_on:
+      mongo:
+        condition: service_healthy
+      auth:
+        condition: service_healthy
+
+  gateway:
+    <<: *node-defaults
+    build:
+      context: ..
+      dockerfile: deploy/docker/Dockerfile.gateway
+    image: multi-agent-ai-gateway:local
+    environment:
+      NODE_ENV: production
+      PORT: 8000
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      LOG_REQUESTS: ${LOG_REQUESTS:-true}
+      AUTH_SERVICE: http://auth:8001
+      CHAT_SERVICE: http://chat:8002
+      AGENT_SERVICE: http://agent:8003
+      BILLING_SERVICE: http://billing:8004
+      REDIS_URL: "redis://:${REDIS_PASSWORD}@redis:6379"
+      CLIENT_ORIGINS: ${CLIENT_ORIGINS:?CLIENT_ORIGINS is required}
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:8000/').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+    depends_on:
+      redis:
+        condition: service_healthy
+      auth:
+        condition: service_healthy
+      chat:
+        condition: service_healthy
+      agent:
+        condition: service_healthy
+      billing:
+        condition: service_healthy
+
+  # ---------------------------------------------------------------------------
+  # Frontend: Vite build baked into a small nginx static server
+  # ---------------------------------------------------------------------------
+  frontend:
+    <<: *app-defaults
+    build:
+      context: ..
+      dockerfile: deploy/docker/Dockerfile.frontend
+      args:
+        VITE_SERVER_URL: ${VITE_SERVER_URL:-/api}
+        VITE_FIREBASE_API_KEY: ${VITE_FIREBASE_API_KEY:?VITE_FIREBASE_API_KEY is required}
+        VITE_FIREBASE_AUTH_DOMAIN: ${VITE_FIREBASE_AUTH_DOMAIN:-}
+        VITE_FIREBASE_PROJECT_ID: ${VITE_FIREBASE_PROJECT_ID:-}
+        VITE_FIREBASE_STORAGE_BUCKET: ${VITE_FIREBASE_STORAGE_BUCKET:-}
+        VITE_FIREBASE_MESSAGING_SENDER_ID: ${VITE_FIREBASE_MESSAGING_SENDER_ID:-}
+        VITE_FIREBASE_APP_ID: ${VITE_FIREBASE_APP_ID:-}
+    image: multi-agent-ai-frontend:local
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+    depends_on:
+      gateway:
+        condition: service_healthy
+
+  # ---------------------------------------------------------------------------
+  # Public reverse proxy. The only container with host ports.
+  # ---------------------------------------------------------------------------
+  nginx:
+    image: nginx:1.31-alpine-slim
+    restart: unless-stopped
+    logging: *default-logging
+    security_opt:
+      - no-new-privileges:true
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx/app.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./nginx/upgrade-map.conf:/etc/nginx/conf.d/00-upgrade-map.conf:ro
+      - certbot_conf:/etc/letsencrypt:ro
+      - certbot_www:/var/www/certbot:ro
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+    depends_on:
+      frontend:
+        condition: service_healthy
+      gateway:
+        condition: service_healthy
+    networks:
+      - app
+
+  # ---------------------------------------------------------------------------
+  # Certbot is used on demand by setup-ssl.sh / renew-certs.sh via `compose run`.
+  # It is never part of the normal application startup.
+  # ---------------------------------------------------------------------------
+  certbot:
+    image: certbot/certbot:v5.12.1
+    profiles: ["tools"]
+    restart: "no"
+    logging: *default-logging
+    volumes:
+      - certbot_conf:/etc/letsencrypt
+      - certbot_www:/var/www/certbot
+    networks:
+      - app
+
+volumes:
+  mongo_data:
+  mongo_config:
+  redis_data:
+  qdrant_data:
+  certbot_conf:
+  certbot_www:
+
+networks:
+  app:
+    driver: bridge
+    internal: false

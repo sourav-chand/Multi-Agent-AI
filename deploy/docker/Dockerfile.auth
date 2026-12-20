@@ -1,0 +1,21 @@
+FROM node:24-bookworm-slim AS deps
+WORKDIR /app
+COPY backend/package.json ./
+RUN npm install --omit=dev --no-audit --no-fund
+COPY backend/services/auth/package.json ./services/auth/
+RUN cd services/auth && npm install --omit=dev --no-audit --no-fund
+
+FROM node:24-bookworm-slim AS runtime
+ENV NODE_ENV=production
+WORKDIR /app
+COPY --from=deps /app/node_modules ./node_modules
+COPY --from=deps /app/services/auth/node_modules ./services/auth/node_modules
+COPY backend/package.json ./package.json
+COPY backend/services/auth/package.json ./services/auth/package.json
+COPY backend/services/auth ./services/auth
+COPY backend/shared ./shared
+RUN chown -R node:node /app
+USER node
+WORKDIR /app/services/auth
+EXPOSE 8001
+CMD ["node", "index.js"]

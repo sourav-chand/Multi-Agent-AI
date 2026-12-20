@@ -15,9 +15,21 @@ const app=express()
 app.use(express.json({ limit: "50mb" }))  // when we will be uploading a large size image The 413 Payload Too Large error occurs because your HTTP request body exceeds the payload size limit configured in Express or your proxy server (express-http-proxy). When sending base64 image strings or large raw image binary data directly through the request body to /api/agent/chat, Express rejects it before reaching your handler.
 app.use(express.urlencoded({ limit: "50mb", extended: true }))
 
+// Production: CLIENT_ORIGINS is an explicit, comma-separated allowlist.
+// When it is unset (local development), behavior stays permissive as before.
+const allowedOrigins = (process.env.CLIENT_ORIGINS || "")
+    .split(",")
+    .map((origin) => origin.trim())
+    .filter(Boolean)
+
 app.use(cors({
-    origin:(origin,callback)=>callback(null,origin || true),
-    credentials:true
+    origin: (origin, callback) => {
+        if (!origin || allowedOrigins.length === 0 || allowedOrigins.includes(origin)) {
+            return callback(null, true)
+        }
+        return callback(new Error("Origin not allowed by CORS"))
+    },
+    credentials: true
 }))
 app.use(cookieParser())
 app.use(morgan("dev"))

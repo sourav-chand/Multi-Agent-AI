@@ -1,0 +1,67 @@
+#!/usr/bin/env bash
+# Verifies public routing, internal service health and database connectivity.
+set -euo pipefail
+source "$(dirname "$0")/common.sh"
+
+load_env
+mode="${1:---internal}"
+failed=0
+
+check() {
+  local name="$1" expected="$2" actual="$3"
+  if [[ "$actual" == "$expected" ]]; then
+    printf '  PASS  %-28s %s\n' "$name" "$actual"
+  else
+    printf '  FAIL  %-28s expected %s, got %s\n' "$name" "$expected" "$actual" >&2
+    failed=1
+  fi
+}
+
+log "Public HTTP routing (localhost)"
+code="$(http_status "http://127.0.0.1/health")"
+check "nginx /health" "200" "$code"
+
+code="$(http_status "http://127.0.0.1/")"
+check "frontend /" "200" "$code"
+
+# /api/me is protected, so 400 (no session) proves the gateway is reachable.
+code="$(http_status "http://127.0.0.1/api/me")"
+check "gateway /api/me" "400" "$code"
+
+log "Internal service liveness"
+for spec in "gateway:8000" "auth:8001" "chat:8002" "agent:8003" "billing:8004"; do
+  svc="${spec%%:*}"
+  port="${spec##*:}"
+  out="$(compose exec -T "$svc" node -e "fetch('http://127.0.0.1:$port/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))" >/dev/null 2>&1 && echo ok || echo fail)"
+  check "$svc root" "ok" "$out"
+done
+
+log "Database connectivity"
+out="$(compose exec -T mongo mongosh --quiet --username "$MONGO_INITDB_ROOT_USERNAME" --password "$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin --eval 'db.adminCommand({ping:1}).ok' 2>/dev/null | tail -n 1)"
+check "mongodb ping" "1" "$out"
+
+out="$(compose exec -T redis redis-cli -a "$REDIS_PASSWORD" --no-auth-warning ping 2>/dev/null | tail -n 1)"
+check "redis ping" "PONG" "$out"
+
+out="$(compose exec -T qdrant bash -c 'exec 3<>/dev/tcp/127.0.0.1/6333' >/dev/null 2>&1 && echo ok || echo fail)"
+check "qdrant listener" "ok" "$out"
+
+if [[ "$mode" == "--external" ]]; then
+  log "Public HTTPS routing ($DOMAIN)"
+  code="$(http_status "https://$DOMAIN/health")"
+  check "https /health" "200" "$code"
+  code="$(http_status "https://$DOMAIN/api/me")"
+  check "https gateway" "400" "$code"
+
+  log "HTTP -> HTTPS redirect"
+  redirect="$(curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' --max-time 10 "http://$DOMAIN/" || true)"
+  case "$redirect" in
+    301*https://*) printf '  PASS  %-28s %s\n' "http redirect" "$redirect" ;;
+    *) printf '  FAIL  %-28s %s\n' "http redirect" "$redirect" >&2; failed=1 ;;
+  esac
+fi
+
+if [[ "$failed" -ne 0 ]]; then
+  die "Smoke test failed. Inspect deploy/docs/TROUBLESHOOTING.md"
+fi
+log "All smoke checks passed"

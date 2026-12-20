@@ -1,0 +1,23 @@
+# Build from the repository root:
+#   docker build -f deploy/docker/Dockerfile.gateway -t multi-agent-ai-gateway:local .
+FROM node:24-bookworm-slim AS deps
+WORKDIR /app
+COPY backend/package.json ./
+RUN npm install --omit=dev --no-audit --no-fund
+COPY backend/gateway/package.json ./gateway/
+RUN cd gateway && npm install --omit=dev --no-audit --no-fund
+
+FROM node:24-bookworm-slim AS runtime
+ENV NODE_ENV=production
+WORKDIR /app
+COPY --from=deps /app/node_modules ./node_modules
+COPY --from=deps /app/gateway/node_modules ./gateway/node_modules
+COPY backend/package.json ./package.json
+COPY backend/gateway/package.json ./gateway/package.json
+COPY backend/gateway ./gateway
+COPY backend/shared ./shared
+RUN chown -R node:node /app
+USER node
+WORKDIR /app/gateway
+EXPOSE 8000
+CMD ["node", "index.js"]
