@@ -7,13 +7,15 @@ import { getAuth, GoogleAuthProvider } from "firebase/auth";
 // Your web app's Firebase configuration
 // For Firebase JS SDK v7.20.0 and later, measurementId is optional
 const firebaseConfig = {
-  apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
-  authDomain: "multi-agent-ai-bac7c.firebaseapp.com",
-  projectId: "multi-agent-ai-bac7c",
-  storageBucket: "multi-agent-ai-bac7c.firebasestorage.app",
-  messagingSenderId: "567642295889",
-  appId: "1:567642295889:web:bd8e0c57ac1235ea41b270",
-  measurementId: "G-7R7YPNQT46"
+  // Production values are baked in from deploy/.env at build time. The fallbacks
+  // keep local development working when the variables are not supplied.
+  apiKey: import.meta.env.VITE_FIREBASE_API_KEY || "",
+  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN || "multi-agent-ai-bac7c.firebaseapp.com",
+  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID || "multi-agent-ai-bac7c",
+  storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET || "multi-agent-ai-bac7c.firebasestorage.app",
+  messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID || "567642295889",
+  appId: import.meta.env.VITE_FIREBASE_APP_ID || "1:567642295889:web:bd8e0c57ac1235ea41b270",
+  measurementId: import.meta.env.VITE_FIREBASE_MEASUREMENT_ID || "G-7R7YPNQT46"
 };
 
 // Initialize Firebase

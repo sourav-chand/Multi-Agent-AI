@@ -17,15 +17,25 @@ check() {
   fi
 }
 
-log "Public HTTP routing (localhost)"
+log "Public routing (localhost)"
 code="$(http_status "http://127.0.0.1/health")"
 check "nginx /health" "200" "$code"
 
-code="$(http_status "http://127.0.0.1/")"
+# Once the certificate exists HTTP redirects to HTTPS, so test whichever
+# scheme the active nginx config actually serves.
+if certificate_exists; then
+  local_base="https://127.0.0.1"
+  tls_opts=(-k)
+else
+  local_base="http://127.0.0.1"
+  tls_opts=()
+fi
+
+code="$(curl -sS -o /dev/null -w '%{http_code}' "${tls_opts[@]}" --max-time 10 "$local_base/" || echo 000)"
 check "frontend /" "200" "$code"
 
 # /api/me is protected, so 400 (no session) proves the gateway is reachable.
-code="$(http_status "http://127.0.0.1/api/me")"
+code="$(curl -sS -o /dev/null -w '%{http_code}' "${tls_opts[@]}" --max-time 10 "$local_base/api/me" || echo 000)"
 check "gateway /api/me" "400" "$code"
 
 log "Internal service liveness"
@@ -47,14 +57,30 @@ out="$(compose exec -T qdrant bash -c 'exec 3<>/dev/tcp/127.0.0.1/6333' >/dev/nu
 check "qdrant listener" "ok" "$out"
 
 if [[ "$mode" == "--external" ]]; then
+  # VPC DNS on EC2 can keep stale A records after a cutover. Pin the domain to
+  # this instance's public IP so external checks test our stack, not a cached IP.
+  public_ip="$(curl -fsS --max-time 10 https://api.ipify.org || true)"
+  resolve_opts=()
+  if [[ -n "$public_ip" ]]; then
+    resolve_opts=(--resolve "$DOMAIN:80:$public_ip" --resolve "$DOMAIN:443:$public_ip")
+    if [[ "${INCLUDE_WWW:-false}" == "true" ]]; then
+      resolve_opts+=(--resolve "www.$DOMAIN:80:$public_ip" --resolve "www.$DOMAIN:443:$public_ip")
+    fi
+  fi
+
   log "Public HTTPS routing ($DOMAIN)"
-  code="$(http_status "https://$DOMAIN/health")"
+  code="$(curl -sS -o /dev/null -w '%{http_code}' "${resolve_opts[@]}" --max-time 10 "https://$DOMAIN/health" || echo 000)"
   check "https /health" "200" "$code"
-  code="$(http_status "https://$DOMAIN/api/me")"
+  code="$(curl -sS -o /dev/null -w '%{http_code}' "${resolve_opts[@]}" --max-time 10 "https://$DOMAIN/api/me" || echo 000)"
   check "https gateway" "400" "$code"
 
+  if [[ "${INCLUDE_WWW:-false}" == "true" ]]; then
+    code="$(curl -sS -o /dev/null -w '%{http_code}' "${resolve_opts[@]}" --max-time 10 "https://www.$DOMAIN/health" || echo 000)"
+    check "https www /health" "200" "$code"
+  fi
+
   log "HTTP -> HTTPS redirect"
-  redirect="$(curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' --max-time 10 "http://$DOMAIN/" || true)"
+  redirect="$(curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' "${resolve_opts[@]}" --max-time 10 "http://$DOMAIN/" || true)"
   case "$redirect" in
     301*https://*) printf '  PASS  %-28s %s\n' "http redirect" "$redirect" ;;
     *) printf '  FAIL  %-28s %s\n' "http redirect" "$redirect" >&2; failed=1 ;;
