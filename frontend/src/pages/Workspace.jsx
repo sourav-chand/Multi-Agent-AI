@@ -1,4 +1,4 @@
-﻿import React from 'react'
+import React from 'react'
 import Sidebar from '../components/SideBar.jsx'
 import ChatArea from '../components/ChatArea.jsx'
 import Artifact from '../components/Artifact.jsx'

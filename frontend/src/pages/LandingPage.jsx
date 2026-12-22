@@ -1,4 +1,4 @@
-﻿import React, { useEffect, useRef, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { motion, useInView, useScroll, useTransform, AnimatePresence } from 'motion/react'
 import {
   ArrowRight, Sparkles, MessageSquare, Code2, FileText, Presentation,

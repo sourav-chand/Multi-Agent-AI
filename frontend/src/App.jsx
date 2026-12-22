@@ -1,10 +1,11 @@
-﻿import { signInWithPopup } from 'firebase/auth'
 import React, { useEffect, useState, lazy, Suspense } from 'react'
+import { signInWithPopup } from 'firebase/auth'
 import { auth, googleProvider } from '../utils/firebase.js'
 import api from "../utils/axios.js"
 import getCurrentUser from '../features/getCurrentUser.js'
 import { useDispatch, useSelector } from 'react-redux'
 import { setUserdata } from './redux/userSlice.js'
+import CustomCursor from './components/CustomCursor.jsx'
 
 const LandingPage = lazy(() => import('./pages/LandingPage.jsx'))
 const Workspace = lazy(() => import('./pages/Workspace.jsx'))
@@ -69,10 +70,11 @@ const App = () => {
     }
   }
 
-  if (!authChecked) return <BootLoader />
-
   return (
-    <Suspense fallback={<BootLoader />}>
+    <>
+      <CustomCursor />
+      {!authChecked ? <BootLoader /> : (
+        <Suspense fallback={<BootLoader />}>
       {userData ? (
         <Workspace />
       ) : (
@@ -96,7 +98,9 @@ const App = () => {
           )}
         </>
       )}
-    </Suspense>
+        </Suspense>
+      )}
+    </>
   )
 }
 

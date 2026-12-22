@@ -1,4 +1,4 @@
-﻿@import "tailwindcss";
+@import "tailwindcss";
 
 :root {
   --bg: #07090f;
@@ -229,3 +229,52 @@ body {
 
 /* anchor offset for fixed nav */
 #features, #agents, #how-it-works, #pricing, #faq { scroll-margin-top: 88px; }
+@keyframes cursor-ripple {
+  0% { opacity: 0.9; transform: translate(-50%, -50%) scale(0.2); }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(1.4); }
+}
+
+/* custom cursor: hide native cursor on mouse-capable devices once custom cursor is live */
+html.has-custom-cursor,
+html.has-custom-cursor *,
+html.has-custom-cursor *::before,
+html.has-custom-cursor *::after,
+body.has-custom-cursor,
+body.has-custom-cursor * {
+  cursor: none !important;
+}
+/* touch / coarse-pointer devices never get the class, so native behavior is preserved */
+
+/* premium custom scrollbar */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track {
+  background: #0a0d14;
+  border-left: 1px solid rgba(255, 255, 255, 0.04);
+}
+::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, #7c5cff 0%, #4f46c9 100%);
+  border-radius: 999px;
+  border: 2px solid #0a0d14;
+  min-height: 40px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: linear-gradient(180deg, #9a86ff 0%, #6366f1 100%);
+}
+::-webkit-scrollbar-thumb:active {
+  background: linear-gradient(180deg, #a78bfa 0%, #7c6cf0 100%);
+}
+::-webkit-scrollbar-corner {
+  background: #0a0d14;
+}
+/* Firefox */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #6d5ce6 #0a0d14;
+}
+::selection {
+  background: rgba(139, 92, 246, 0.35);
+  color: #ffffff;
+}
