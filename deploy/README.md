@@ -143,7 +143,9 @@ PDF/image upload.
 - **Firebase Console → Authentication → Settings → Authorized domains**: add the
   new domain (and `www` if used), otherwise Google sign-in will be blocked.
 - **Razorpay**: the configured key/secret must match the account used by
-  `deploy/.env`. Billing verification happens server-side; no webhook is required.
+  `deploy/.env`. `RAZORPAY_KEY_ID` is also baked into the frontend bundle as
+  `VITE_RAZORPAY_KEY_ID` during the Docker build, so rebuild the frontend image
+  after changing keys. Billing verification happens server-side; no webhook is required.
 - **AWS S3**: the bucket must allow the agent's IAM credentials to put/get objects.
 
 ## 4. Routine operations
