@@ -1,4 +1,4 @@
-import React from 'react'
+import { useState } from 'react'
 import { AnimatePresence, motion } from "motion/react"
 import { Crown, X } from 'lucide-react'
 import { useSelector } from 'react-redux'
@@ -11,6 +11,7 @@ function BillingDrawer({ open, onClose }) {
 
     const { userData } = useSelector(state => state.user)
     const dispatch = useDispatch()
+    const [paymentError, setPaymentError] = useState('')
     const totalCredits = userData?.totalCredits ?? 100
     const credits = userData?.credits ?? totalCredits
     const creditPercentage = totalCredits > 0
@@ -18,10 +19,20 @@ function BillingDrawer({ open, onClose }) {
         : 0
 
     const handleUpgrade=async (plan)=>{
+        setPaymentError('')
+        const keyId=import.meta.env.VITE_RAZORPAY_KEY_ID
+        if(!keyId){
+            setPaymentError('Payment configuration is missing: set VITE_RAZORPAY_KEY_ID in frontend/.env and restart Vite.')
+            return
+        }
+        if(!window.Razorpay){
+            setPaymentError('Razorpay checkout could not load. Allow checkout.razorpay.com in your browser blocker and retry.')
+            return
+        }
         try {
             const data=await createOrder(plan)
             const options={
-                key:import.meta.env.VITE_RAZORPAY_KEY_ID,
+                key:keyId,
                 amount:data?.order?.amount,
                 currency:data?.order?.currency,
                 name:"Multi Agent AI",
@@ -44,9 +55,13 @@ function BillingDrawer({ open, onClose }) {
                 }
             }
             const razorpay=new window.Razorpay(options)
+            razorpay.on('payment.failed',(response)=>{
+                setPaymentError(response?.error?.description || 'Payment failed. Please try again.')
+            })
             razorpay.open()
         } catch (error) {
             console.log(error)
+            setPaymentError(error?.response?.data?.message || 'Could not start payment. Please try again.')
         }
     }
     return (
@@ -79,6 +94,12 @@ function BillingDrawer({ open, onClose }) {
                             <X size={18} className='text-slate-300' />
                         </button>
                     </div>
+
+                    {paymentError && (
+                        <div className='mx-5 mt-4 rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2.5 text-[12px] text-red-300'>
+                            {paymentError}
+                        </div>
+                    )}
 
                     <div className='p-5'>
                         <div className='rounded-xl bg-white/[0.04] border border-white/10 p-4'>

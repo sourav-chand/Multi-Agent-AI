@@ -2,23 +2,15 @@ import React, { useEffect, useRef, useState } from 'react'
 import { motion, useInView, useScroll, useTransform, AnimatePresence } from 'motion/react'
 import {
   ArrowRight, Sparkles, MessageSquare, Code2, FileText, Presentation,
-  Image as ImageIcon, Globe, BrainCircuit, Zap, Shield, Clock, Layers,
-  ChevronDown, Star, Check, Play, Menu, X, ArrowUpRight, Cpu, Bot,
+  Image as ImageIcon, Globe, BrainCircuit, Zap, Shield,
+  ChevronDown, Star, Check, Play, Menu, X, ArrowUpRight,
   ScanSearch, Wand2, FileSearch, ImagePlus, PanelRight, CreditCard,
-  Lock, Gauge, MousePointerClick, GitBranch, Terminal, Download
+  Lock, Gauge, MousePointerClick, GitBranch, Terminal, Download,
+  Columns2, Eye, Pencil, RotateCcw
 } from 'lucide-react'
 
 /* ---------- animation helpers ---------- */
 const ease = [0.22, 1, 0.36, 1]
-const fadeUp = {
-  hidden: { opacity: 0, y: 28 },
-  show: (i = 0) => ({ opacity: 1, y: 0, transition: { duration: 0.7, delay: i * 0.08, ease } })
-}
-const fadeIn = {
-  hidden: { opacity: 0 },
-  show: (i = 0) => ({ opacity: 1, transition: { duration: 0.7, delay: i * 0.08, ease } })
-}
-const stagger = { show: { transition: { staggerChildren: 0.09 } } }
 
 function Reveal({ children, className, delay = 0, y = 28 }) {
   const ref = useRef(null)
@@ -39,7 +31,7 @@ function Reveal({ children, className, delay = 0, y = 28 }) {
 /* ---------- data (real, from codebase) ---------- */
 const AGENTS = [
   { id: 'chat',    icon: MessageSquare, label: 'Chat',    color: '#a78bfa', desc: 'Clear answers, explanations, and brainstorming for anything you\'re working on.' },
-  { id: 'coding',  icon: Code2,         label: 'Coding',  color: '#60a5fa', desc: 'Generate full projects with HTML, CSS & JS — previewed live in the built-in editor.' },
+  { id: 'coding',  icon: Code2,         label: 'Coding',  color: '#60a5fa', desc: 'Generate full projects with HTML, CSS & JS — edit the code and watch the live preview update.' },
   { id: 'search',  icon: Globe,         label: 'Search',  color: '#34d399', desc: 'Pulls fresh information from the web so your answers are current, not stale.' },
   { id: 'pdf',     icon: FileText,      label: 'PDF',     color: '#f472b6', desc: 'Create polished PDF documents, or ask questions about the PDFs you upload.' },
   { id: 'ppt',     icon: Presentation,  label: 'PPT',     color: '#fb923c', desc: 'Turn ideas into structured presentations, ready to download and share.' },
@@ -56,8 +48,8 @@ const CAPABILITIES = [
   },
   {
     icon: Code2,
-    title: 'Code you can actually see',
-    desc: 'When you ask for a project, the coding agent builds real files and opens them in a live preview with a built-in editor. No copy-paste gymnastics.',
+    title: 'Code you can edit and see',
+    desc: 'When you ask for a project, the coding agent builds real files you can edit right in the workspace. Every change shows up in the live preview instantly.',
     accent: '#60a5fa'
   },
   {
@@ -118,7 +110,7 @@ const FAQS = [
   },
   {
     q: 'What can the coding agent actually build?',
-    a: 'It generates complete, responsive projects using HTML, CSS, and JavaScript. The result opens in a live preview with a built-in code editor, so you can inspect and copy the files right away.'
+    a: 'It generates complete, responsive projects using HTML, CSS, and JavaScript. The result opens in an editable code editor with a live preview, so you can tweak the HTML, CSS, or JS and see your changes right away — then copy or reset the files anytime.'
   },
   {
     q: 'Can I work with my own files?',
@@ -280,7 +272,7 @@ function HeroMock() {
                 </div>
                 <div className="max-w-[82%] space-y-2.5">
                   <p className="text-[11px] leading-relaxed text-[#c9d2e3]">
-                    I built your coffee shop landing page — a warm hero, a featured menu, and a contact section. You can preview it live and grab the code.
+                    I built your coffee shop landing page — a warm hero, a featured menu, and a contact section. Edit any file and watch the live preview update.
                   </p>
                   <div className="rounded-xl border border-white/[0.08] bg-[#111624] overflow-hidden">
                     <div className="flex items-center justify-between px-3 py-2 border-b border-white/[0.06] bg-[#0f1420]">
@@ -347,10 +339,174 @@ function HeroMock() {
           <Code2 size={15} className="text-violet-400" />
         </div>
         <div>
-          <div className="text-[10px] font-semibold text-[#eef2fb]">Code + live preview</div>
-          <div className="text-[9px] text-[#7f8da3]">Built inside the workspace</div>
+          <div className="text-[10px] font-semibold text-[#eef2fb]">Editable code + live preview</div>
+          <div className="text-[9px] text-[#7f8da3]">Changes appear as you type</div>
         </div>
       </motion.div>
+    </div>
+  )
+}
+
+/* ---------- interactive demo: editable generated code + live preview ---------- */
+const DEMO_FILES = {
+  'index.html': `<section class="hero">
+  <span class="badge">Roasted daily</span>
+  <h1>Brewed fresh, every day.</h1>
+  <p>Specialty coffee, made with care.</p>
+  <button id="orderBtn" class="btn">Explore the menu</button>
+</section>`,
+  'style.css': `* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: system-ui, sans-serif;
+  background: #1b1410;
+  color: #f6efe6;
+  text-align: center;
+}
+.hero { padding: 32px 20px; }
+.badge {
+  display: inline-block;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(229, 184, 124, .18);
+  color: #e5b87c;
+  font-size: 11px;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+h1 { font-size: 28px; margin: 14px 0 8px; }
+p { color: #c4b3a3; font-size: 14px; margin: 0 0 18px; }
+.btn {
+  border: 0;
+  border-radius: 10px;
+  padding: 10px 18px;
+  background: #e5b87c;
+  color: #1b1410;
+  font-weight: 600;
+  cursor: pointer;
+}
+.btn:hover { background: #f3ca93; }`,
+  'script.js': `const btn = document.getElementById('orderBtn')
+btn.addEventListener('click', () => {
+  btn.textContent = 'See you at the counter!'
+})`
+}
+
+const DEMO_VIEWS = [
+  { id: 'code', label: 'Code', icon: Code2 },
+  { id: 'split', label: 'Split', icon: Columns2 },
+  { id: 'preview', label: 'Preview', icon: Eye },
+]
+
+function GeneratedProjectDemo() {
+  const [files, setFiles] = useState(DEMO_FILES)
+  const [activeFile, setActiveFile] = useState('index.html')
+  const [view, setView] = useState('split')
+
+  const previewDoc = `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <style>${files['style.css']}</style>
+</head>
+<body>
+  ${files['index.html']}
+  <script>${files['script.js']}</script>
+</body>
+</html>`
+
+  const isModified = Object.keys(DEMO_FILES).some(name => files[name] !== DEMO_FILES[name])
+  const updateActiveFile = (content) => {
+    setFiles(prev => ({ ...prev, [activeFile]: content }))
+  }
+
+  return (
+    <div className="relative">
+      <div className="absolute -inset-6 bg-gradient-to-tr from-violet-600/15 via-transparent to-cyan-400/10 blur-3xl rounded-full pointer-events-none" />
+      <div className="relative glass-strong rounded-2xl overflow-hidden shadow-[0_24px_80px_rgba(0,0,0,0.45)]">
+        <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-white/[0.07] bg-[#0f1320]/80">
+          <div className="flex items-center gap-2 min-w-0">
+            <div className="w-6 h-6 rounded-md bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center shrink-0"><Code2 size={11} className="text-indigo-400" /></div>
+            <span className="text-[12px] font-medium text-[#d9deea] truncate">Generated project</span>
+            <span className="hidden sm:inline-flex items-center gap-1 text-[9px] font-medium text-violet-300 bg-violet-500/10 border border-violet-500/20 px-2 py-0.5 rounded-full shrink-0">
+              <Pencil size={9} /> Editable
+            </span>
+          </div>
+          <div className="flex items-center gap-1 shrink-0">
+            {isModified && (
+              <button
+                onClick={() => setFiles(DEMO_FILES)}
+                title="Reset to original code"
+                className="w-6 h-6 rounded-md flex items-center justify-center text-[#9aa6bd] hover:text-white hover:bg-white/[0.06] bg-transparent border-none cursor-pointer"
+              >
+                <RotateCcw size={11} />
+              </button>
+            )}
+            <div className="flex items-center gap-1 bg-white/[0.04] border border-white/[0.06] p-1 rounded-lg">
+              {DEMO_VIEWS.map(v => {
+                const Icon = v.icon
+                return (
+                  <button
+                    key={v.id}
+                    onClick={() => setView(v.id)}
+                    className={`flex items-center gap-1 px-2 py-1 text-[10px] font-medium rounded-md border-none cursor-pointer transition-colors ${view === v.id ? 'bg-indigo-500 text-white' : 'bg-transparent text-[#7f8aa0] hover:text-white'}`}
+                  >
+                    <Icon size={10} />{v.label}
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+        </div>
+
+        {view !== 'preview' && (
+          <div className="flex items-center gap-1 px-3 py-2 border-b border-white/[0.06] bg-[#0b0e17]/70 overflow-x-auto">
+            {Object.keys(DEMO_FILES).map(name => (
+              <button
+                key={name}
+                onClick={() => setActiveFile(name)}
+                className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[10px] font-mono border-none cursor-pointer transition-colors ${activeFile === name ? 'bg-violet-500/15 text-[#dcd4ff] border border-violet-500/25' : 'bg-transparent text-[#7f8aa0] hover:text-[#d9deea]'}`}
+              >
+                {name}
+                {files[name] !== DEMO_FILES[name] && <span className="w-1 h-1 rounded-full bg-violet-400" />}
+              </button>
+            ))}
+          </div>
+        )}
+
+        <div className="flex flex-col bg-[#0c1018]">
+          {view !== 'preview' && (
+            <div className={`overflow-hidden ${view === 'split' ? 'h-[175px] border-b border-white/[0.08]' : 'h-[290px]'}`}>
+              <textarea
+                aria-label={`Edit ${activeFile}`}
+                spellCheck={false}
+                value={files[activeFile]}
+                onChange={(e) => updateActiveFile(e.target.value)}
+                className="w-full h-full resize-none bg-transparent outline-none p-4 font-mono text-[11px] leading-[1.7] text-[#c9d6ee] placeholder:text-[#5f6f89]"
+              />
+            </div>
+          )}
+          {view !== 'code' && (
+            <div className={view === 'split' ? 'h-[195px] bg-white' : 'h-[290px] bg-white'}>
+              <iframe
+                title="Editable project preview"
+                srcDoc={previewDoc}
+                sandbox="allow-scripts"
+                className="w-full h-full border-0"
+              />
+            </div>
+          )}
+        </div>
+
+        <div className="px-4 py-3 border-t border-white/[0.06] bg-[#0b0f18] flex items-center justify-between gap-4">
+          <div className="flex items-center gap-4 text-[10px] text-[#7f8ca3]">
+            <span className="flex items-center gap-1.5"><Terminal size={11} className="text-violet-400" /> Editable files</span>
+            <span className="flex items-center gap-1.5"><Play size={11} className="text-emerald-400" /> Live preview</span>
+          </div>
+          <span className="text-[10px] text-violet-300 whitespace-nowrap">Try editing the heading or colors</span>
+        </div>
+      </div>
     </div>
   )
 }
@@ -496,7 +652,7 @@ export default function LandingPage({ onGetStarted, onLogin }) {
 
               <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.9, delay: 0.5 }} className="mt-12 flex flex-wrap items-center gap-x-7 gap-y-3 text-[13px] text-[#8491a8]">
                 <span className="flex items-center gap-2"><span className="w-1 h-1 rounded-full bg-violet-400" />7 specialized agents</span>
-                <span className="flex items-center gap-2"><span className="w-1 h-1 rounded-full bg-violet-400" />Live code preview</span>
+                <span className="flex items-center gap-2"><span className="w-1 h-1 rounded-full bg-violet-400" />Editable live preview</span>
                 <span className="flex items-center gap-2"><span className="w-1 h-1 rounded-full bg-violet-400" />PDF & image understanding</span>
               </motion.div>
             </div>
@@ -684,7 +840,7 @@ export default function LandingPage({ onGetStarted, onLogin }) {
 
                 <div className="mt-10 space-y-5">
                   {[
-                    { icon: PanelRight, title: 'Live preview & code editor', desc: 'Generated projects open in a built-in editor with a real preview — inspect files, copy code, and iterate fast.', color: '#60a5fa' },
+                    { icon: PanelRight, title: 'Editable code & live preview', desc: 'Generated projects open in an editor you can actually edit — change HTML, CSS, or JS and watch the preview update in real time.', color: '#60a5fa' },
                     { icon: FileText, title: 'Documents & presentations', desc: 'Ask for a PDF or a PPT and get a ready-to-download file, created right inside the conversation.', color: '#f472b6' },
                     { icon: Download, title: 'Images you can keep', desc: 'Vision generations come back as downloadable visuals, so your ideas don’t stay stuck in the chat.', color: '#22d3ee' },
                   ].map((item) => {
@@ -706,44 +862,7 @@ export default function LandingPage({ onGetStarted, onLogin }) {
             </Reveal>
 
             <Reveal delay={0.12}>
-              <div className="relative">
-                <div className="absolute -inset-6 bg-gradient-to-tr from-violet-600/15 via-transparent to-cyan-400/10 blur-3xl rounded-full pointer-events-none" />
-                <div className="relative glass-strong rounded-2xl overflow-hidden shadow-[0_24px_80px_rgba(0,0,0,0.45)]">
-                  <div className="flex items-center justify-between px-4 py-3 border-b border-white/[0.07] bg-[#0f1320]/80">
-                    <div className="flex items-center gap-2">
-                      <div className="w-6 h-6 rounded-md bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center"><Code2 size={11} className="text-indigo-400" /></div>
-                      <span className="text-[12px] font-medium text-[#d9deea]">Generated project</span>
-                    </div>
-                    <div className="flex items-center gap-1 bg-white/[0.04] border border-white/[0.06] p-1 rounded-lg">
-                      <span className="px-2.5 py-1 text-[10px] font-medium rounded-md bg-indigo-500 text-white">Code</span>
-                      <span className="px-2.5 py-1 text-[10px] font-medium rounded-md text-[#7f8aa0]">Preview</span>
-                    </div>
-                  </div>
-                  <div className="flex">
-                    <div className="w-[140px] border-r border-white/[0.06] bg-[#0b0e17]/60 p-3 hidden sm:block">
-                      <div className="text-[9px] uppercase tracking-[0.14em] text-[#5f6b82] mb-3 font-semibold">Files</div>
-                      {['index.html', 'style.css', 'script.js'].map((f, i) => (
-                        <div key={f} className={`px-2.5 py-2 rounded-md text-[11px] mb-1 font-mono ${i === 0 ? 'bg-violet-500/12 text-[#dcd4ff] border border-violet-500/20' : 'text-[#7f8aa0]'}`}>{f}</div>
-                      ))}
-                    </div>
-                    <div className="flex-1 p-5 font-mono text-[11px] leading-[1.9] min-h-[280px] bg-[#0c1018]">
-                      <div><span className="text-[#6f7f9a]">&lt;</span><span className="text-[#f07178]">section</span> <span className="text-[#c792ea]">class</span><span className="text-[#89ddff]">=</span><span className="text-[#c3e88d]">"hero"</span><span className="text-[#6f7f9a]">&gt;</span></div>
-                      <div className="pl-4"><span className="text-[#6f7f9a]">&lt;</span><span className="text-[#f07178]">h1</span><span className="text-[#6f7f9a]">&gt;</span><span className="text-[#d7deea]">Brewed fresh, every day.</span><span className="text-[#6f7f9a]">&lt;/</span><span className="text-[#f07178]">h1</span><span className="text-[#6f7f9a]">&gt;</span></div>
-                      <div className="pl-4"><span className="text-[#6f7f9a]">&lt;</span><span className="text-[#f07178]">p</span><span className="text-[#6f7f9a]">&gt;</span><span className="text-[#d7deea]">Specialty coffee, made with care.</span><span className="text-[#6f7f9a]">&lt;/</span><span className="text-[#f07178]">p</span><span className="text-[#6f7f9a]">&gt;</span></div>
-                      <div className="pl-4"><span className="text-[#6f7f9a]">&lt;</span><span className="text-[#f07178]">a</span> <span className="text-[#c792ea]">class</span><span className="text-[#89ddff]">=</span><span className="text-[#c3e88d]">"btn"</span><span className="text-[#6f7f9a]">&gt;</span><span className="text-[#d7deea]">Explore the menu</span><span className="text-[#6f7f9a]">&lt;/</span><span className="text-[#f07178]">a</span><span className="text-[#6f7f9a]">&gt;</span></div>
-                      <div><span className="text-[#6f7f9a]">&lt;/</span><span className="text-[#f07178]">section</span><span className="text-[#6f7f9a]">&gt;</span></div>
-                      <div className="mt-4 text-[#5f6f89]">{'/* responsive · modern UI · ready to preview */'}</div>
-                    </div>
-                  </div>
-                  <div className="px-4 py-3 border-t border-white/[0.06] bg-[#0b0f18] flex items-center justify-between">
-                    <div className="flex items-center gap-4 text-[10px] text-[#7f8ca3]">
-                      <span className="flex items-center gap-1.5"><Terminal size={11} className="text-violet-400" /> Monaco editor</span>
-                      <span className="flex items-center gap-1.5"><Play size={11} className="text-emerald-400" /> Live preview</span>
-                    </div>
-                    <span className="text-[10px] text-[#6f7c93]">HTML · CSS · JS</span>
-                  </div>
-                </div>
-              </div>
+              <GeneratedProjectDemo />
             </Reveal>
           </div>
         </div>

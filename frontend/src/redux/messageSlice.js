@@ -18,6 +18,17 @@ const messageSlice=createSlice({
        setArtifacts: (state, action) => {
             state.artifacts=action.payload
         },
+        updateArtifactFile: (state, action) => {
+            const { artifactIndex = 0, fileName, content } = action.payload
+            const artifact = state.artifacts[artifactIndex]
+            const file = artifact?.files?.find(f => f.name === fileName)
+            if (file) {
+                if (file.originalContent === undefined) {
+                    file.originalContent = file.content
+                }
+                file.content = content
+            }
+        },
         setIsLoading:(state,action)=>{
             state.isLoading=action.payload
         }
@@ -25,6 +36,6 @@ const messageSlice=createSlice({
     }
 })
 
-export const {setMessages,addMessage,setArtifacts,setIsLoading}=messageSlice.actions
+export const {setMessages,addMessage,setArtifacts,updateArtifactFile,setIsLoading}=messageSlice.actions
 export default messageSlice.reducer
 
